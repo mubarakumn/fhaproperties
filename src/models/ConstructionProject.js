@@ -70,6 +70,10 @@ const constructionProjectSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    imagePublicIds: {
+      type: [String],
+      default: [],
+    },
     status: {
       type: String,
       enum: ["draft", "published"],

@@ -150,21 +150,33 @@ const projectTypeOptions = [
       </section>
 
       <section class="panel existing-projects">
-        <h2>Existing projects ({projects.length})</h2>
+        <h2>Existing projects (<span id="project-count">{projects.length}</span>)</h2>
         {loadError ? (
           <p class="error" role="alert">Projects could not be loaded. Please reload this page.</p>
         ) : projects.length ? (
           <ul>
             {projects.map((project) => (
-              <li>
+              <li data-project-id={project._id.toString()}>
                 <div>
                   <strong>{project.title}</strong>
                   <span>{project.projectType} · {[project.city, project.state].filter(Boolean).join(", ")}</span>
                   <p>{project.description}</p>
                 </div>
-                <span class:list={["status", project.status === "published" && "published"]}>
-                  {project.status === "published" ? "Published" : "Draft"}
-                </span>
+                <div class="project-actions">
+                  <span class:list={["status", project.status === "published" && "published"]}>
+                    {project.status === "published" ? "Published" : "Draft"}
+                  </span>
+                  {project.status === "draft" && (
+                    <button
+                      class="delete-project-button"
+                      type="button"
+                      data-project-id={project._id.toString()}
+                      data-project-title={project.title}
+                    >
+                      Delete draft
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -180,6 +192,7 @@ const projectTypeOptions = [
   const form = document.querySelector<HTMLFormElement>("#project-form");
   const button = document.querySelector<HTMLButtonElement>("#submit-button");
   const message = document.querySelector<HTMLParagraphElement>("#form-message");
+  const projectCount = document.querySelector<HTMLElement>("#project-count");
 
   if (!form || !button || !message) {
     throw new Error("Construction project form is unavailable.");
@@ -216,6 +229,46 @@ const projectTypeOptions = [
       button.textContent = "Add project";
     }
   });
+
+  document
+    .querySelectorAll<HTMLButtonElement>(".delete-project-button")
+    .forEach((deleteButton) => {
+      deleteButton.addEventListener("click", async () => {
+        const projectId = deleteButton.dataset.projectId;
+        const projectTitle = deleteButton.dataset.projectTitle || "this project";
+        if (!projectId || !window.confirm(`Permanently delete the draft "${projectTitle}"? This cannot be undone.`)) {
+          return;
+        }
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = "Deleting...";
+
+        try {
+          const response = await fetch(
+            `/api/admin/construction-projects/${encodeURIComponent(projectId)}/delete`,
+            { method: "POST" },
+          );
+          const result = await response.json();
+
+          if (!response.ok) {
+            throw new Error(result.message || "Unable to delete draft.");
+          }
+
+          deleteButton.closest("li")?.remove();
+          if (projectCount) {
+            projectCount.textContent = String(
+              Math.max(0, Number(projectCount.textContent) - 1),
+            );
+          }
+        } catch (error) {
+          window.alert(
+            error instanceof Error ? error.message : "Unable to delete draft.",
+          );
+          deleteButton.disabled = false;
+          deleteButton.textContent = "Delete draft";
+        }
+      });
+    });
 </script>
 
 <style>
@@ -377,9 +430,17 @@ const projectTypeOptions = [
   .existing-projects li {
     display: flex;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 20px;
     padding: 16px 0;
     border-top: 1px solid var(--color-border);
+  }
+
+  .project-actions {
+    display: grid;
+    justify-items: end;
+    gap: 10px;
+    flex-shrink: 0;
   }
 
   .existing-projects li div {
@@ -406,6 +467,19 @@ const projectTypeOptions = [
     color: var(--color-brand);
   }
 
+  .delete-project-button {
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid #a32121;
+    background: #fff;
+    color: #a32121;
+    font-size: 0.78rem;
+  }
+
+  .delete-project-button:hover {
+    background: #fff4f4;
+  }
+
   .error {
     color: #a32121;
   }
@@ -428,6 +502,10 @@ const projectTypeOptions = [
     .existing-projects li {
       flex-direction: column;
       gap: 8px;
+    }
+
+    .project-actions {
+      justify-items: start;
     }
   }
 </style>

@@ -157,6 +157,7 @@ export async function POST({ request, cookies }) {
       projectStatus,
       highlights,
       images: [...uploadedImages.map((image) => image.url), ...imageUrls],
+      imagePublicIds: uploadedImages.map((image) => image.publicId),
       status: targetStatus || "draft",
     });
 
