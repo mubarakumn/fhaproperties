@@ -1,0 +1,269 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import { connectDB } from "../../lib/db.js";
+import { normalizePropertyImageUrl } from "../../lib/propertyImages.js";
+import ConstructionProject from "../../models/ConstructionProject.js";
+
+const { slug } = Astro.params;
+let project = null;
+let databaseError = false;
+
+try {
+  await connectDB();
+  project = await ConstructionProject.findOne({
+    slug,
+    status: "published",
+  }).lean();
+} catch (error) {
+  console.error("Failed to load construction project:", error);
+  databaseError = true;
+}
+
+if (databaseError) {
+  Astro.response.status = 503;
+} else if (!project) {
+  Astro.response.status = 404;
+}
+
+const stageLabels = {
+  planning: "Planning",
+  in_progress: "In progress",
+  completed: "Completed",
+};
+const images = Array.isArray(project?.images)
+  ? project.images
+      .map((imageUrl: unknown) => normalizePropertyImageUrl(imageUrl))
+      .filter(Boolean)
+  : [];
+const location = project
+  ? [project.address, project.city, project.state].filter(Boolean).join(", ")
+  : "";
+const pageTitle = project
+  ? `${project.title} | FHA Construction Projects`
+  : databaseError
+    ? "Projects Temporarily Unavailable | FHA Properties Management"
+    : "Project Not Found | FHA Properties Management";
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={project?.description || "Explore construction projects by FHA Properties Management."}
+>
+  <Header />
+  {project ? (
+    <main class="project-detail">
+      <div class="container">
+        <a class="back-link" href="/construction-projects/">← All construction projects</a>
+        <p class="eyebrow">{project.projectType} · {stageLabels[project.projectStatus] || "In progress"}</p>
+        <h1>{project.title}</h1>
+        <p class="location">{location}</p>
+
+        {images.length ? (
+          <div class="photo-grid">
+            {images.map((image) => (
+              <img src={image} alt={project.title} loading="lazy" />
+            ))}
+          </div>
+        ) : (
+          <div class="photo-placeholder">Project photos coming soon</div>
+        )}
+
+        <div class="detail-layout">
+          <article>
+            <h2>About this project</h2>
+            <p class="description">{project.description}</p>
+            {project.highlights?.length > 0 && (
+              <>
+                <h2>Project highlights</h2>
+                <ul>
+                  {project.highlights.map((highlight) => <li>{highlight}</li>)}
+                </ul>
+              </>
+            )}
+          </article>
+          <aside>
+            <p class="eyebrow">PROJECT DETAILS</p>
+            <dl>
+              <div><dt>Type</dt><dd>{project.projectType}</dd></div>
+              <div><dt>Stage</dt><dd>{stageLabels[project.projectStatus] || "In progress"}</dd></div>
+              <div><dt>Location</dt><dd>{location || "Available on request"}</dd></div>
+              {project.area && <div><dt>Project size</dt><dd>{project.area}</dd></div>}
+            </dl>
+            <a class="contact-button" href="/contact/">Discuss a construction project</a>
+          </aside>
+        </div>
+      </div>
+    </main>
+  ) : (
+    <main class="status-page">
+      <div>
+        <p class="eyebrow">{databaseError ? "TEMPORARILY UNAVAILABLE" : "PROJECT NOT FOUND"}</p>
+        <h1>{databaseError ? "We couldn't load this project." : "This project isn't available."}</h1>
+        <p>
+          {databaseError
+            ? "Please try again shortly or contact our team."
+            : "The link may be incorrect, or this project may no longer be published."}
+        </p>
+        <a class="contact-button" href="/construction-projects/">Browse construction projects</a>
+      </div>
+    </main>
+  )}
+  <Footer />
+</BaseLayout>
+
+<style>
+  .container {
+    width: min(1100px, calc(100% - 40px));
+    margin-inline: auto;
+  }
+
+  .project-detail {
+    padding: 46px 0 90px;
+    background: linear-gradient(180deg, #fff, #f8fafd 40%, #fff);
+  }
+
+  .back-link {
+    display: inline-block;
+    margin-bottom: 28px;
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
+  .eyebrow {
+    color: var(--color-brand);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    margin: 10px 0;
+    font-size: clamp(2.3rem, 5vw, 4rem);
+    letter-spacing: -0.06em;
+    line-height: 1.08;
+  }
+
+  .location,
+  .description,
+  .status-page p:not(.eyebrow) {
+    color: var(--color-muted);
+    line-height: 1.8;
+  }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .photo-grid img {
+    width: 100%;
+    max-height: 460px;
+    aspect-ratio: 16 / 10;
+    border-radius: var(--radius-md);
+    background: var(--color-sand);
+    object-fit: cover;
+  }
+
+  .photo-grid img:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .photo-placeholder {
+    display: grid;
+    min-height: 260px;
+    margin-top: 28px;
+    place-items: center;
+    border-radius: var(--radius-md);
+    background: var(--color-sand);
+    color: var(--color-muted);
+  }
+
+  .detail-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 48px;
+    margin-top: 40px;
+  }
+
+  .detail-layout h2 {
+    margin: 0 0 14px;
+    font-size: 1.35rem;
+  }
+
+  .detail-layout article > h2:not(:first-child) {
+    margin-top: 32px;
+  }
+
+  .description {
+    white-space: pre-line;
+  }
+
+  .detail-layout li {
+    margin-block: 8px;
+    color: var(--color-muted);
+  }
+
+  aside {
+    align-self: start;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: #fff;
+  }
+
+  dl {
+    margin: 18px 0 0;
+  }
+
+  dl div {
+    padding: 12px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  dt {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-weight: 700;
+  }
+
+  .contact-button {
+    display: block;
+    margin-top: 22px;
+    padding: 13px 16px;
+    border-radius: 6px;
+    background: var(--color-brand);
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .status-page {
+    display: grid;
+    min-height: 55vh;
+    place-items: center;
+    padding: 60px 20px;
+    text-align: center;
+  }
+
+  @media (max-width: 760px) {
+    .detail-layout {
+      grid-template-columns: 1fr;
+      gap: 28px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .photo-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

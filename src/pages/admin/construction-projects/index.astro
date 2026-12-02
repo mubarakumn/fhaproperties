@@ -1,0 +1,433 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { getAdminFromCookies } from "../../../lib/adminAuth.js";
+import { connectDB } from "../../../lib/db.js";
+import ConstructionProject from "../../../models/ConstructionProject.js";
+
+export const prerender = false;
+
+const admin = await getAdminFromCookies(Astro.cookies);
+
+if (!admin) {
+  return Astro.redirect("/admin/login/");
+}
+
+let projects = [];
+let loadError = false;
+
+try {
+  await connectDB();
+  projects = await ConstructionProject.find({})
+    .sort({ createdAt: -1 })
+    .lean();
+} catch (error) {
+  console.error("Failed to load construction projects:", error);
+  loadError = true;
+}
+
+const projectTypeOptions = [
+  "Building Construction",
+  "Renovation",
+  "Exterior Works",
+  "Interior Fit-out",
+  "Infrastructure",
+  "Other",
+];
+---
+
+<BaseLayout
+  title="Manage Construction Projects | FHA Properties Management"
+  description="Add and manage FHA construction project listings."
+>
+  <main class="project-admin">
+    <header class="topbar">
+      <a href="/admin/" class="back-link">← Admin dashboard</a>
+      <span>Logged in as <strong>{admin}</strong></span>
+    </header>
+
+    <div class="content">
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>Construction projects</h1>
+      <p class="intro">
+        Add building, renovation, and infrastructure projects with their location,
+        stage, description, and photos. Published projects appear on the public
+        construction projects page.
+      </p>
+
+      <section class="panel">
+        <h2>Add a construction project</h2>
+        <form id="project-form">
+          <label for="project-title">Project title <span aria-hidden="true">*</span></label>
+          <input
+            id="project-title"
+            name="title"
+            type="text"
+            maxlength="160"
+            required
+            placeholder="e.g. Residential development in Lekki"
+          />
+
+          <label for="project-type">Project type <span aria-hidden="true">*</span></label>
+          <select id="project-type" name="projectType" required>
+            <option value="">Select a project type</option>
+            {projectTypeOptions.map((type) => <option value={type}>{type}</option>)}
+          </select>
+
+          <fieldset>
+            <legend>Project location <span aria-hidden="true">*</span></legend>
+            <div class="location-fields">
+              <label>
+                State
+                <input name="state" type="text" maxlength="80" required placeholder="e.g. Lagos" />
+              </label>
+              <label>
+                City / district
+                <input name="city" type="text" maxlength="100" required placeholder="e.g. Lekki" />
+              </label>
+              <label class="wide">
+                Address or landmark
+                <input name="address" type="text" maxlength="250" placeholder="Optional" />
+              </label>
+            </div>
+          </fieldset>
+
+          <label for="project-stage">Project stage</label>
+          <select id="project-stage" name="projectStatus">
+            <option value="planning">Planning</option>
+            <option value="in_progress" selected>In progress</option>
+            <option value="completed">Completed</option>
+          </select>
+
+          <label for="project-area">Project size</label>
+          <input id="project-area" name="area" type="text" maxlength="100" placeholder="e.g. 1,200 sqm" />
+
+          <label for="project-highlights">Key highlights</label>
+          <input
+            id="project-highlights"
+            name="highlights"
+            type="text"
+            maxlength="1000"
+            placeholder="Comma-separated, e.g. Site supervision, Quality control"
+          />
+
+          <label for="project-description">Description <span aria-hidden="true">*</span></label>
+          <textarea
+            id="project-description"
+            name="description"
+            rows="6"
+            maxlength="5000"
+            required
+            placeholder="Describe the construction scope and project work."
+          ></textarea>
+
+          <label for="project-images">Project photos</label>
+          <input
+            id="project-images"
+            name="images"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+          />
+          <small>JPEG, PNG, or WebP; maximum 5 images total and 5 MB per file.</small>
+
+          <label for="project-image-urls">Or add photo URLs</label>
+          <textarea
+            id="project-image-urls"
+            name="imageUrls"
+            rows="3"
+            placeholder="Add one HTTPS image URL per line."
+          ></textarea>
+
+          <fieldset class="publish-options">
+            <legend>Website visibility</legend>
+            <label><input type="radio" name="status" value="draft" checked /> Save as draft</label>
+            <label><input type="radio" name="status" value="published" /> Publish on website</label>
+          </fieldset>
+
+          <p id="form-message" role="status" aria-live="polite" hidden></p>
+          <button id="submit-button" type="submit">Add project</button>
+        </form>
+      </section>
+
+      <section class="panel existing-projects">
+        <h2>Existing projects ({projects.length})</h2>
+        {loadError ? (
+          <p class="error" role="alert">Projects could not be loaded. Please reload this page.</p>
+        ) : projects.length ? (
+          <ul>
+            {projects.map((project) => (
+              <li>
+                <div>
+                  <strong>{project.title}</strong>
+                  <span>{project.projectType} · {[project.city, project.state].filter(Boolean).join(", ")}</span>
+                  <p>{project.description}</p>
+                </div>
+                <span class:list={["status", project.status === "published" && "published"]}>
+                  {project.status === "published" ? "Published" : "Draft"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No construction projects have been added yet.</p>
+        )}
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#project-form");
+  const button = document.querySelector<HTMLButtonElement>("#submit-button");
+  const message = document.querySelector<HTMLParagraphElement>("#form-message");
+
+  if (!form || !button || !message) {
+    throw new Error("Construction project form is unavailable.");
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    button.disabled = true;
+    button.textContent = "Saving project...";
+    message.hidden = true;
+    message.textContent = "";
+
+    try {
+      const response = await fetch("/api/admin/construction-projects/create", {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to save construction project.");
+      }
+
+      window.location.reload();
+    } catch (error) {
+      message.textContent =
+        error instanceof Error ? error.message : "Unable to save construction project.";
+      message.classList.add("error");
+      message.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Add project";
+    }
+  });
+</script>
+
+<style>
+  .project-admin {
+    min-height: calc(100vh - 120px);
+    background: #f6f8fb;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px max(24px, calc((100% - 1040px) / 2));
+    background: #fff;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: 0.84rem;
+  }
+
+  .back-link {
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
+  .content {
+    width: min(100% - 40px, 900px);
+    margin: 0 auto;
+    padding: 48px 0 80px;
+  }
+
+  .eyebrow {
+    margin: 0 0 8px;
+    color: var(--color-brand);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+  }
+
+  .intro {
+    max-width: 650px;
+    color: var(--color-muted);
+    line-height: 1.7;
+  }
+
+  .panel {
+    margin-top: 28px;
+    padding: clamp(20px, 4vw, 32px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: #fff;
+  }
+
+  .panel h2 {
+    margin: 0 0 20px;
+    font-size: 1.2rem;
+  }
+
+  form,
+  .location-fields {
+    display: grid;
+    gap: 10px;
+  }
+
+  label,
+  legend {
+    margin-top: 8px;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  input:not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  input[type="file"] {
+    padding: 8px 0;
+    font: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  small {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+  }
+
+  fieldset {
+    margin: 12px 0 0;
+    padding: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+  }
+
+  .location-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .location-fields label {
+    display: grid;
+    gap: 8px;
+  }
+
+  .location-fields .wide {
+    grid-column: 1 / -1;
+  }
+
+  .publish-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+  }
+
+  .publish-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button {
+    width: fit-content;
+    margin-top: 10px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--color-brand);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  .existing-projects ul {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .existing-projects li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .existing-projects li div {
+    display: grid;
+    gap: 4px;
+  }
+
+  .existing-projects li div > span,
+  .existing-projects li p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .status {
+    flex-shrink: 0;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .status.published {
+    color: var(--color-brand);
+  }
+
+  .error {
+    color: #a32121;
+  }
+
+  @media (max-width: 560px) {
+    .topbar {
+      align-items: flex-start;
+      flex-direction: column;
+      padding: 16px 20px;
+    }
+
+    .location-fields {
+      grid-template-columns: 1fr;
+    }
+
+    .location-fields .wide {
+      grid-column: auto;
+    }
+
+    .existing-projects li {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+</style>

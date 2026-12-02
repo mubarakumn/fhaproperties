@@ -1,0 +1,315 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { connectDB } from "../../../lib/db.js";
+import { getAdminFromCookies } from "../../../lib/adminAuth.js";
+import Service from "../../../models/Service.js";
+
+export const prerender = false;
+
+const admin = await getAdminFromCookies(Astro.cookies);
+
+if (!admin) {
+  return Astro.redirect("/admin/login/");
+}
+
+let services = [];
+let loadError = false;
+
+try {
+  await connectDB();
+  services = await Service.find({ status: "under_construction" })
+    .sort({ createdAt: -1 })
+    .lean();
+} catch (error) {
+  console.error("Failed to load admin services:", error);
+  loadError = true;
+}
+---
+
+<BaseLayout
+  title="Manage Services | FHA Properties Management"
+  description="Add and manage services displayed on the FHA Properties Management website."
+>
+  <main class="services-admin">
+    <header class="topbar">
+      <a href="/admin/" class="back-link">← Admin dashboard</a>
+      <span>Logged in as <strong>{admin}</strong></span>
+    </header>
+
+    <div class="content">
+      <p class="eyebrow">ADMINISTRATION</p>
+      <h1>Manage services</h1>
+      <p class="intro">
+        Add services to the website. New entries appear on the public services pages
+        marked as under construction until their detail pages are ready.
+      </p>
+      <p class="project-link">
+        Managing construction work? <a href="/admin/construction-projects/">Add a construction project</a>
+      </p>
+
+      <section class="panel">
+        <h2>Add a service</h2>
+        <form id="service-form">
+          <label for="service-title">Service name <span aria-hidden="true">*</span></label>
+          <input id="service-title" name="title" type="text" maxlength="120" required />
+
+          <label for="service-category">Category</label>
+          <input
+            id="service-category"
+            name="category"
+            type="text"
+            maxlength="80"
+            placeholder="e.g. Property, Construction"
+          />
+
+          <label for="service-description">Description <span aria-hidden="true">*</span></label>
+          <textarea
+            id="service-description"
+            name="description"
+            rows="5"
+            maxlength="2000"
+            required
+          ></textarea>
+
+          <p id="form-message" role="status" aria-live="polite" hidden></p>
+          <button id="submit-button" type="submit">Add service</button>
+        </form>
+      </section>
+
+      <section class="panel existing-services">
+        <h2>Services under construction ({services.length})</h2>
+        {loadError ? (
+          <p class="error" role="alert">Services could not be loaded. Please reload this page.</p>
+        ) : services.length ? (
+          <ul>
+            {services.map((service) => (
+              <li>
+                <div>
+                  <strong>{service.title}</strong>
+                  <span>{service.category}</span>
+                  <p>{service.description}</p>
+                </div>
+                <span class="status">Under construction</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No additional services have been added yet.</p>
+        )}
+      </section>
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#service-form");
+  const button = document.querySelector<HTMLButtonElement>("#submit-button");
+  const message = document.querySelector<HTMLParagraphElement>("#form-message");
+
+  if (!form || !button || !message) {
+    throw new Error("Service form is unavailable.");
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    button.disabled = true;
+    button.textContent = "Adding service...";
+    message.hidden = true;
+    message.textContent = "";
+
+    try {
+      const response = await fetch("/api/admin/services/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to add service.");
+      }
+
+      window.location.reload();
+    } catch (error) {
+      message.textContent =
+        error instanceof Error ? error.message : "Unable to add service.";
+      message.classList.add("error");
+      message.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Add service";
+    }
+  });
+</script>
+
+<style>
+  .services-admin {
+    min-height: calc(100vh - 120px);
+    background: #f6f8fb;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px max(24px, calc((100% - 1040px) / 2));
+    background: #fff;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: 0.84rem;
+  }
+
+  .back-link {
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
+  .content {
+    width: min(100% - 40px, 900px);
+    margin: 0 auto;
+    padding: 48px 0 80px;
+  }
+
+  .eyebrow {
+    margin: 0 0 8px;
+    color: var(--color-brand);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+  }
+
+  .intro {
+    max-width: 650px;
+    color: var(--color-muted);
+    line-height: 1.7;
+  }
+
+  .project-link {
+    color: var(--color-muted);
+  }
+
+  .project-link a {
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
+  .panel {
+    margin-top: 28px;
+    padding: clamp(20px, 4vw, 32px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: #fff;
+  }
+
+  .panel h2 {
+    margin: 0 0 20px;
+    font-size: 1.2rem;
+  }
+
+  form {
+    display: grid;
+    gap: 10px;
+  }
+
+  label {
+    margin-top: 8px;
+    font-size: 0.86rem;
+    font-weight: 700;
+  }
+
+  input,
+  textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  button {
+    width: fit-content;
+    margin-top: 10px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--color-brand);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+  }
+
+  #form-message {
+    margin: 4px 0;
+  }
+
+  .existing-services ul {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .existing-services li {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .existing-services li div {
+    display: grid;
+    gap: 4px;
+  }
+
+  .existing-services li div > span,
+  .existing-services li p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.86rem;
+    line-height: 1.6;
+  }
+
+  .status {
+    flex-shrink: 0;
+    color: var(--color-brand);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+
+  .error {
+    color: #a32121;
+  }
+
+  @media (max-width: 560px) {
+    .topbar {
+      align-items: flex-start;
+      flex-direction: column;
+      padding: 16px 20px;
+    }
+
+    .existing-services li {
+      flex-direction: column;
+      gap: 8px;
+    }
+  }
+</style>

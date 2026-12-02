@@ -68,6 +68,42 @@ export async function uploadPropertyImage(buffer, mimetype) {
   });
 }
 
+export async function uploadConstructionProjectImage(buffer) {
+  configureCloudinary();
+
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: "fha-properties/construction-projects",
+        resource_type: "image",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+        transformation: [
+          {
+            width: 2000,
+            height: 2000,
+            crop: "limit",
+            quality: "auto",
+            fetch_format: "auto",
+          },
+        ],
+      },
+      (error, result) => {
+        if (error) return reject(error);
+        if (!result?.secure_url || !result?.public_id) {
+          return reject(new Error("Cloudinary did not return a valid image."));
+        }
+
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+        });
+      },
+    );
+
+    stream.end(buffer);
+  });
+}
+
 export async function uploadPropertyVideo(buffer) {
   configureCloudinary();
 

@@ -41,6 +41,7 @@ const isCurrentPage = (href: string) =>
     <nav aria-label="Main navigation">
       <a href="/properties/" class:active={isCurrentPage("/properties/")} aria-current={isCurrentPage("/properties/") ? "page" : undefined}>Properties</a>
       <a href="/services/" class:active={isCurrentPage("/services/")} aria-current={isCurrentPage("/services/") ? "page" : undefined}>Services</a>
+      <a href="/construction-projects/" class:active={isCurrentPage("/construction-projects/")} aria-current={isCurrentPage("/construction-projects/") ? "page" : undefined}>Projects</a>
       <a href="/about/" class:active={isCurrentPage("/about/")} aria-current={isCurrentPage("/about/") ? "page" : undefined}>About</a>
       <a href="/contact/" class:active={isCurrentPage("/contact/")} aria-current={isCurrentPage("/contact/") ? "page" : undefined}>Contact</a>
     </nav>

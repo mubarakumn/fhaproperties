@@ -1,0 +1,255 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import Header from "../../components/Header.astro";
+import Footer from "../../components/Footer.astro";
+import { connectDB } from "../../lib/db.js";
+import ConstructionProject from "../../models/ConstructionProject.js";
+
+let projects = [];
+let databaseError = false;
+
+try {
+  await connectDB();
+  projects = await ConstructionProject.find({ status: "published" })
+    .sort({ createdAt: -1 })
+    .lean();
+} catch (error) {
+  console.error("Failed to load construction projects:", error);
+  databaseError = true;
+}
+
+const stageLabels = {
+  planning: "Planning",
+  in_progress: "In progress",
+  completed: "Completed",
+};
+---
+
+<BaseLayout
+  title="Construction Projects | FHA Properties Management"
+  description="Explore FHA Properties Management building, renovation, and construction projects."
+>
+  <Header />
+  <main class="projects-page">
+    <section class="projects-hero">
+      <div class="container">
+        <p class="eyebrow">BUILDING &amp; CONSTRUCTION</p>
+        <h1>Our construction projects.</h1>
+        <p>
+          Explore building, renovation, and construction work by FHA Properties
+          Management across Nigeria.
+        </p>
+      </div>
+    </section>
+
+    <section class="container projects-content">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PROJECT PORTFOLIO</p>
+          <h2>Work in progress and completed projects</h2>
+        </div>
+        <a href="/services/">Explore construction services →</a>
+      </div>
+
+      {databaseError ? (
+        <div class="empty-state" role="status">
+          <h3>Projects are temporarily unavailable.</h3>
+          <p>Please try again shortly or contact our team.</p>
+        </div>
+      ) : projects.length ? (
+        <div class="project-grid">
+          {projects.map((project) => (
+            <article class="project-card">
+              <a class="project-image" href={`/construction-projects/${project.slug}/`}>
+                {project.images?.[0] ? (
+                  <img src={project.images[0]} alt={project.title} loading="lazy" />
+                ) : (
+                  <span>Construction project</span>
+                )}
+              </a>
+              <div class="project-copy">
+                <p class="project-meta">
+                  {project.projectType} · {stageLabels[project.projectStatus] || "In progress"}
+                </p>
+                <h3><a href={`/construction-projects/${project.slug}/`}>{project.title}</a></h3>
+                <p class="location">{[project.city, project.state].filter(Boolean).join(", ")}</p>
+                <p class="description">{project.description}</p>
+                <a class="project-link" href={`/construction-projects/${project.slug}/`}>
+                  View project details →
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <h3>Our project portfolio is being prepared.</h3>
+          <p>Contact us to discuss your building or construction requirements.</p>
+          <a href="/contact/">Contact our team</a>
+        </div>
+      )}
+    </section>
+  </main>
+  <Footer />
+</BaseLayout>
+
+<style>
+  .container {
+    width: min(1180px, calc(100% - 40px));
+    margin-inline: auto;
+  }
+
+  .projects-hero {
+    padding: 82px 0 64px;
+    background: linear-gradient(180deg, #fff, #f6f8fb);
+  }
+
+  .eyebrow {
+    margin: 0 0 10px;
+    color: var(--color-brand);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.13em;
+  }
+
+  .projects-hero h1 {
+    margin: 0;
+    font-size: clamp(2.6rem, 6vw, 4.4rem);
+    letter-spacing: -0.06em;
+  }
+
+  .projects-hero > .container > p:last-child {
+    max-width: 650px;
+    color: var(--color-muted);
+    line-height: 1.8;
+  }
+
+  .projects-content {
+    padding-top: 48px;
+    padding-bottom: 90px;
+  }
+
+  .section-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 26px;
+  }
+
+  .section-heading h2 {
+    margin: 0;
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
+    letter-spacing: -0.04em;
+  }
+
+  .section-heading > a,
+  .empty-state a,
+  .project-link {
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
+  .project-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .project-card {
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: #fff;
+    box-shadow: var(--shadow-card);
+  }
+
+  .project-image {
+    display: grid;
+    aspect-ratio: 4 / 3;
+    place-items: center;
+    overflow: hidden;
+    background: var(--color-sand);
+    color: var(--color-muted);
+  }
+
+  .project-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .project-copy {
+    padding: 20px;
+  }
+
+  .project-meta {
+    margin: 0 0 8px;
+    color: var(--color-brand);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .project-copy h3 {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+
+  .project-copy h3 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .location,
+  .description {
+    color: var(--color-muted);
+    line-height: 1.7;
+  }
+
+  .description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .project-link {
+    display: inline-block;
+    margin-top: 4px;
+  }
+
+  .empty-state {
+    padding: 48px 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: #fff;
+    text-align: center;
+  }
+
+  .empty-state p {
+    color: var(--color-muted);
+    line-height: 1.7;
+  }
+
+  @media (max-width: 900px) {
+    .project-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 600px) {
+    .projects-hero {
+      padding: 60px 0 44px;
+    }
+
+    .section-heading {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
+    .project-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
