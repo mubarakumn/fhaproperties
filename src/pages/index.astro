@@ -13,13 +13,11 @@ import {
   getPropertyLocationSummaries,
 } from "../lib/propertyLocations.js";
 import Property from "../models/Property.js";
-import Service from "../models/Service.js";
 
 let featuredProperties = [];
 let locationProperties = [];
 let states = [];
 let listingsUnavailable = false;
-let services = [];
 
 try {
   await connectDB();
@@ -38,9 +36,6 @@ try {
     status: { $in: ["published", "sold"] },
   })
     .select("city state")
-    .lean();
-  services = await Service.find({ status: "under_construction" })
-    .sort({ createdAt: -1 })
     .lean();
 } catch (error) {
   console.error("Failed to load homepage properties:", error);
@@ -117,7 +112,7 @@ const locationSummaries = getPropertyLocationSummaries(locationProperties);
       eyebrow="Browse by location"
     />
 
-    <Services services={services} />
+    <Services />
 
     <section class="trust-section" aria-labelledby="trust-heading">
       <div class="container trust-inner">

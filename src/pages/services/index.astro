@@ -1,18 +1,5 @@
 ---
 import ContentPage from "../../components/ContentPage.astro";
-import { connectDB } from "../../lib/db.js";
-import Service from "../../models/Service.js";
-
-let additionalServices = [];
-
-try {
-  await connectDB();
-  additionalServices = await Service.find({ status: "under_construction" })
-    .sort({ createdAt: -1 })
-    .lean();
-} catch (error) {
-  console.error("Failed to load additional services:", error);
-}
 ---
 
 <ContentPage
@@ -56,28 +43,5 @@ try {
     <a href="/construction-projects/">View our construction projects →</a>
   </p>
 
-  {additionalServices.length > 0 && (
-    <>
-      <h2>More services</h2>
-      <div class="content-columns">
-        {additionalServices.map((service) => (
-          <section>
-            <h3>{service.title}</h3>
-            <p>{service.description}</p>
-            <p class="service-status" role="status">Under construction</p>
-          </section>
-        ))}
-      </div>
-    </>
-  )}
-
   <p>For a project enquiry, <a href="/contact/">contact our team</a>.</p>
 </ContentPage>
-
-<style>
-  .service-status {
-    color: var(--color-brand);
-    font-size: 0.8rem;
-    font-weight: 700;
-  }
-</style>

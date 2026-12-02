@@ -1,8 +1,4 @@
 
----
-const { services = [] } = Astro.props;
----
-
 <section class="services-section" id="services">
   <div class="container">
     <div class="section-top">
@@ -76,19 +72,6 @@ const { services = [] } = Astro.props;
         </div>
       </article>
 
-      {services.map((service, index) => (
-        <article class="service-card service-card-coming-soon">
-          <div class="service-placeholder" aria-hidden="true">
-            <span>Coming soon</span>
-          </div>
-          <div class="service-card-copy">
-            <span class="number">{String(index + 4).padStart(2, "0")} / {service.category || "SERVICE"}</span>
-            <h3>{service.title}</h3>
-            <p>{service.description}</p>
-            <span class="service-link service-status">Under construction</span>
-          </div>
-        </article>
-      ))}
     </div>
   </div>
 </section>
@@ -208,23 +191,6 @@ const { services = [] } = Astro.props;
     color: var(--color-gold);
   }
 
-  .service-placeholder {
-    display: grid;
-    height: 196px;
-    place-items: center;
-    background: linear-gradient(135deg, #eaf0f6, #f8f6f0);
-    color: var(--color-brand);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .service-status {
-    color: var(--color-muted);
-    font-size: 0.78rem;
-  }
-
   @media (max-width: 760px) {
     .services-section {
       padding: 72px 0;
@@ -240,11 +206,6 @@ const { services = [] } = Astro.props;
     }
 
     .service-image img {
-      height: 100%;
-      min-height: 250px;
-    }
-
-    .service-placeholder {
       height: 100%;
       min-height: 250px;
     }
@@ -266,11 +227,6 @@ const { services = [] } = Astro.props;
     }
 
     .service-image img {
-      height: 190px;
-      min-height: 0;
-    }
-
-    .service-placeholder {
       height: 190px;
       min-height: 0;
     }

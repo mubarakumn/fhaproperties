@@ -33,6 +33,14 @@ try {
 }
 
 const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
+const formatAdminDate = (date) =>
+  date
+    ? new Date(date).toLocaleDateString("en-NG", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
 ---
 
 <BaseLayout
@@ -58,10 +66,6 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
 
           <a href="/properties/" target="_blank" rel="noopener noreferrer" class="link-btn">
             View Live Site ↗
-          </a>
-
-          <a href="/admin/services/" class="link-btn">
-            Manage Services
           </a>
 
           <a href="/admin/construction-projects/" class="link-btn">
@@ -318,9 +322,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
                   <span class="table-secondary">For {property.listingType || "Sale"}</span>
                 </td>
                 <td>
-                  {property.createdAt
-                    ? new Date(property.createdAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
-                    : "—"}
+                  {formatAdminDate(property.createdAt)}
                 </td>
                 <td class="review-actions-cell">
 
@@ -382,6 +384,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
               <thead>
                 <tr>
                   <th scope="col">Property</th>
+                  <th scope="col">Date added</th>
                   <th scope="col">Price</th>
                   <th scope="col">Listing</th>
                   <th scope="col">Details</th>
@@ -409,6 +412,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
                         </div>
                       </div>
                     </td>
+                    <td>{formatAdminDate(property.createdAt)}</td>
                     <td class="table-price">
                       <PropertyPrice
                         priceAmount={property.priceAmount}
@@ -475,6 +479,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
               <thead>
                 <tr>
                   <th scope="col">Property</th>
+                  <th scope="col">Date added</th>
                   <th scope="col">Status</th>
                   <th scope="col">Price</th>
                   <th scope="col">Last updated</th>
@@ -488,6 +493,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
                       <strong>{property.title}</strong>
                       <span>{[property.city, property.state].filter(Boolean).join(", ") || "Location not specified"}</span>
                     </td>
+                    <td>{formatAdminDate(property.createdAt)}</td>
                     <td>
                       <span class={`status-label status-${property.status}`}>
                         {property.status.replaceAll("_", " ")}
@@ -500,11 +506,7 @@ const fhaCount = publishedProperties.filter((p) => p.source === "fha").length;
                         agentFeePercent={property.agentFeePercent}
                       />
                     </td>
-                    <td>
-                      {property.updatedAt
-                        ? new Date(property.updatedAt).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })
-                        : "—"}
-                    </td>
+                    <td>{formatAdminDate(property.updatedAt)}</td>
                     <td>
                       <div class="other-listing-actions">
                         <a href={`/admin/properties/${property._id}/edit/`} class="btn-other-edit">
