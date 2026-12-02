@@ -55,8 +55,9 @@ const projectTypeOptions = [
       </p>
 
       <section class="panel">
-        <h2>Add a construction project</h2>
+        <h2 id="project-form-heading">Add a construction project</h2>
         <form id="project-form">
+          <input id="editing-project-id" type="hidden" />
           <label for="project-title">Project title <span aria-hidden="true">*</span></label>
           <input
             id="project-title"
@@ -120,23 +121,26 @@ const projectTypeOptions = [
             placeholder="Describe the construction scope and project work."
           ></textarea>
 
-          <label for="project-images">Project photos</label>
-          <input
-            id="project-images"
-            name="images"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-          />
-          <small>JPEG, PNG, or WebP; maximum 5 images total and 5 MB per file.</small>
+          <fieldset id="project-media">
+            <legend>Project photos</legend>
+            <label for="project-images">Upload photos</label>
+            <input
+              id="project-images"
+              name="images"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+            />
+            <small>JPEG, PNG, or WebP; maximum 5 images total and 5 MB per file.</small>
 
-          <label for="project-image-urls">Or add photo URLs</label>
-          <textarea
-            id="project-image-urls"
-            name="imageUrls"
-            rows="3"
-            placeholder="Add one HTTPS image URL per line."
-          ></textarea>
+            <label for="project-image-urls">Or add photo URLs</label>
+            <textarea
+              id="project-image-urls"
+              name="imageUrls"
+              rows="3"
+              placeholder="Add one HTTPS image URL per line."
+            ></textarea>
+          </fieldset>
 
           <fieldset class="publish-options">
             <legend>Website visibility</legend>
@@ -145,7 +149,10 @@ const projectTypeOptions = [
           </fieldset>
 
           <p id="form-message" role="status" aria-live="polite" hidden></p>
-          <button id="submit-button" type="submit">Add project</button>
+          <div class="form-actions">
+            <button id="submit-button" type="submit">Add project</button>
+            <button id="cancel-edit-button" type="button" hidden>Cancel editing</button>
+          </div>
         </form>
       </section>
 
@@ -167,14 +174,42 @@ const projectTypeOptions = [
                     {project.status === "published" ? "Published" : "Draft"}
                   </span>
                   {project.status === "draft" && (
-                    <button
-                      class="delete-project-button"
-                      type="button"
-                      data-project-id={project._id.toString()}
-                      data-project-title={project.title}
-                    >
-                      Delete draft
-                    </button>
+                    <>
+                      <button
+                        class="project-action-button edit-project-button"
+                        type="button"
+                        data-project={JSON.stringify({
+                          id: project._id.toString(),
+                          title: project.title,
+                          projectType: project.projectType,
+                          state: project.state,
+                          city: project.city,
+                          address: project.address,
+                          projectStatus: project.projectStatus,
+                          area: project.area,
+                          highlights: project.highlights,
+                          description: project.description,
+                        })}
+                      >
+                        Continue editing
+                      </button>
+                      <button
+                        class="project-action-button publish-project-button"
+                        type="button"
+                        data-project-id={project._id.toString()}
+                        data-project-title={project.title}
+                      >
+                        Publish
+                      </button>
+                      <button
+                        class="project-action-button delete-project-button"
+                        type="button"
+                        data-project-id={project._id.toString()}
+                        data-project-title={project.title}
+                      >
+                        Delete draft
+                      </button>
+                    </>
                   )}
                 </div>
               </li>
@@ -193,22 +228,88 @@ const projectTypeOptions = [
   const button = document.querySelector<HTMLButtonElement>("#submit-button");
   const message = document.querySelector<HTMLParagraphElement>("#form-message");
   const projectCount = document.querySelector<HTMLElement>("#project-count");
+  const formHeading = document.querySelector<HTMLElement>("#project-form-heading");
+  const editingProjectId = document.querySelector<HTMLInputElement>("#editing-project-id");
+  const projectMedia = document.querySelector<HTMLElement>("#project-media");
+  const cancelEditButton = document.querySelector<HTMLButtonElement>("#cancel-edit-button");
 
-  if (!form || !button || !message) {
+  if (
+    !form ||
+    !button ||
+    !message ||
+    !formHeading ||
+    !editingProjectId ||
+    !projectMedia ||
+    !cancelEditButton
+  ) {
     throw new Error("Construction project form is unavailable.");
   }
+
+  function setField(name: string, value: string) {
+    const field = form.elements.namedItem(name);
+    if (
+      field instanceof HTMLInputElement ||
+      field instanceof HTMLSelectElement ||
+      field instanceof HTMLTextAreaElement
+    ) {
+      field.value = value;
+    }
+  }
+
+  function resetEditing() {
+    form.reset();
+    editingProjectId.value = "";
+    formHeading.textContent = "Add a construction project";
+    button.textContent = "Add project";
+    projectMedia.hidden = false;
+    cancelEditButton.hidden = true;
+    message.hidden = true;
+    message.textContent = "";
+  }
+
+  document
+    .querySelectorAll<HTMLButtonElement>(".edit-project-button")
+    .forEach((editButton) => {
+      editButton.addEventListener("click", () => {
+        const project = JSON.parse(editButton.dataset.project || "{}");
+        if (!project.id) return;
+
+        editingProjectId.value = project.id;
+        setField("title", project.title || "");
+        setField("projectType", project.projectType || "");
+        setField("state", project.state || "");
+        setField("city", project.city || "");
+        setField("address", project.address || "");
+        setField("projectStatus", project.projectStatus || "in_progress");
+        setField("area", project.area || "");
+        setField("highlights", (project.highlights || []).join(", "));
+        setField("description", project.description || "");
+        formHeading.textContent = `Continue editing: ${project.title}`;
+        button.textContent = "Save draft changes";
+        projectMedia.hidden = true;
+        cancelEditButton.hidden = false;
+        message.hidden = true;
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+
+  cancelEditButton.addEventListener("click", resetEditing);
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!form.reportValidity()) return;
 
     button.disabled = true;
-    button.textContent = "Saving project...";
+    button.textContent = editingProjectId.value ? "Saving changes..." : "Saving project...";
     message.hidden = true;
     message.textContent = "";
 
     try {
-      const response = await fetch("/api/admin/construction-projects/create", {
+      const isEditing = Boolean(editingProjectId.value);
+      const endpoint = isEditing
+        ? `/api/admin/construction-projects/${encodeURIComponent(editingProjectId.value)}/update`
+        : "/api/admin/construction-projects/create";
+      const response = await fetch(endpoint, {
         method: "POST",
         body: new FormData(form),
       });
@@ -226,9 +327,45 @@ const projectTypeOptions = [
       message.hidden = false;
     } finally {
       button.disabled = false;
-      button.textContent = "Add project";
+      button.textContent = editingProjectId.value ? "Save draft changes" : "Add project";
     }
   });
+
+  document
+    .querySelectorAll<HTMLButtonElement>(".publish-project-button")
+    .forEach((publishButton) => {
+      publishButton.addEventListener("click", async () => {
+        const projectId = publishButton.dataset.projectId;
+        const projectTitle = publishButton.dataset.projectTitle || "this project";
+        if (
+          !projectId ||
+          !window.confirm(`Publish "${projectTitle}" on the public construction projects page?`)
+        ) {
+          return;
+        }
+
+        publishButton.disabled = true;
+        publishButton.textContent = "Publishing...";
+
+        try {
+          const response = await fetch(
+            `/api/admin/construction-projects/${encodeURIComponent(projectId)}/publish`,
+            { method: "POST" },
+          );
+          const result = await response.json();
+          if (!response.ok) {
+            throw new Error(result.message || "Unable to publish project.");
+          }
+          window.location.reload();
+        } catch (error) {
+          window.alert(
+            error instanceof Error ? error.message : "Unable to publish project.",
+          );
+          publishButton.disabled = false;
+          publishButton.textContent = "Publish";
+        }
+      });
+    });
 
   document
     .querySelectorAll<HTMLButtonElement>(".delete-project-button")
@@ -395,6 +532,18 @@ const projectTypeOptions = [
     gap: 12px 24px;
   }
 
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  #cancel-edit-button {
+    border: 1px solid var(--color-border);
+    background: #fff;
+    color: var(--color-ink);
+  }
+
   .publish-options label {
     display: inline-flex;
     align-items: center;
@@ -467,13 +616,26 @@ const projectTypeOptions = [
     color: var(--color-brand);
   }
 
-  .delete-project-button {
+  .project-action-button {
     margin: 0;
     padding: 7px 10px;
+    font-size: 0.78rem;
+  }
+
+  .edit-project-button {
+    border: 1px solid var(--color-border);
+    background: #fff;
+    color: var(--color-brand);
+  }
+
+  .publish-project-button {
+    background: var(--color-brand);
+  }
+
+  .delete-project-button {
     border: 1px solid #a32121;
     background: #fff;
     color: #a32121;
-    font-size: 0.78rem;
   }
 
   .delete-project-button:hover {
