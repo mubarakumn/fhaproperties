@@ -201,16 +201,17 @@ const projectTypeOptions = [
                       >
                         Publish
                       </button>
-                      <button
-                        class="project-action-button delete-project-button"
-                        type="button"
-                        data-project-id={project._id.toString()}
-                        data-project-title={project.title}
-                      >
-                        Delete draft
-                      </button>
                     </>
                   )}
+                  <button
+                    class="project-action-button delete-project-button"
+                    type="button"
+                    data-project-id={project._id.toString()}
+                    data-project-title={project.title}
+                    data-project-status={project.status}
+                  >
+                    {project.status === "published" ? "Remove project" : "Delete draft"}
+                  </button>
                 </div>
               </li>
             ))}
@@ -373,7 +374,11 @@ const projectTypeOptions = [
       deleteButton.addEventListener("click", async () => {
         const projectId = deleteButton.dataset.projectId;
         const projectTitle = deleteButton.dataset.projectTitle || "this project";
-        if (!projectId || !window.confirm(`Permanently delete the draft "${projectTitle}"? This cannot be undone.`)) {
+        const isPublished = deleteButton.dataset.projectStatus === "published";
+        const confirmMessage = isPublished
+          ? `Remove "${projectTitle}" from the public projects page and permanently delete it? This cannot be undone.`
+          : `Permanently delete the draft "${projectTitle}"? This cannot be undone.`;
+        if (!projectId || !window.confirm(confirmMessage)) {
           return;
         }
 
@@ -399,10 +404,10 @@ const projectTypeOptions = [
           }
         } catch (error) {
           window.alert(
-            error instanceof Error ? error.message : "Unable to delete draft.",
+            error instanceof Error ? error.message : "Unable to remove project.",
           );
           deleteButton.disabled = false;
-          deleteButton.textContent = "Delete draft";
+          deleteButton.textContent = isPublished ? "Remove project" : "Delete draft";
         }
       });
     });

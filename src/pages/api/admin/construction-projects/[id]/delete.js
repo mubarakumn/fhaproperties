@@ -34,12 +34,12 @@ export async function POST({ request, cookies, params }) {
 
     const project = await ConstructionProject.findOne({
       _id: params.id,
-      status: "draft",
+      status: { $in: ["draft", "published"] },
     }).lean();
 
     if (!project) {
       return json(
-        { message: "Draft not found. Only construction project drafts can be deleted." },
+        { message: "Construction project not found or is no longer available for removal." },
         404,
       );
     }
@@ -59,31 +59,31 @@ export async function POST({ request, cookies, params }) {
         cleanupErrors.map((result) => result.reason),
       );
       return json(
-        { message: "Could not delete the draft's photos. Please try again." },
+        { message: "Could not delete the project's photos. Please try again." },
         502,
       );
     }
 
     const deletedProject = await ConstructionProject.findOneAndDelete({
       _id: project._id,
-      status: "draft",
+      status: project.status,
     });
 
     if (!deletedProject) {
       return json(
-        { message: "This project is no longer a draft and was not deleted." },
+        { message: "This project changed while being removed. Please reload and try again." },
         409,
       );
     }
 
     return json({
       success: true,
-      message: "Construction project draft deleted.",
+      message: "Construction project removed.",
     });
   } catch (error) {
     console.error("Construction project draft deletion failed:", error);
     return json(
-      { message: "Could not delete the draft. Please try again." },
+      { message: "Could not remove the construction project. Please try again." },
       500,
     );
   }
